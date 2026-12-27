@@ -50,12 +50,30 @@ import {
   AdminManageBookingsScreen,
   AdminManageCarsScreen,
 } from './components/AdminScreens';
+import {getCurrentUser, logIn, logOut, signUp, type AuthUser} from './authApi';
+import {adminLogin, adminLogout, getCurrentAdmin, type AdminAccount} from './adminAuthApi';
 
 const STORAGE_KEYS = {
   cars: 'rideon_cars_v1',
   bookings: 'rideon_bookings_v1',
   profile: 'rideon_profile_v1',
 };
+
+const CUSTOMER_ONLY_SCREENS = new Set<Screen>([
+  'dashboard',
+  'listings',
+  'car-details',
+  'booking',
+  'payment',
+  'confirmation',
+  'my-bookings',
+  'profile',
+]);
+const ADMIN_ONLY_SCREENS = new Set<Screen>([
+  'admin-dashboard',
+  'admin-cars',
+  'admin-bookings',
+]);
 
 function readStorage<T>(key: string, fallback: T): T {
   try {
@@ -78,6 +96,10 @@ export default function App() {
   const [profile, setProfile] = useState<UserProfile>(() =>
     readStorage<UserProfile>(STORAGE_KEYS.profile, DEFAULT_PROFILE)
   );
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [adminAccount, setAdminAccount] = useState<AdminAccount | null>(null);
+  const [adminAuthLoading, setAdminAuthLoading] = useState(true);
 
   const defaultDates = getDefaultRentalDates();
   const [searchQuery, setSearchQuery] = useState('');
@@ -124,7 +146,63 @@ export default function App() {
     }, 3000);
   };
 
+  useEffect(() => {
+    let active = true;
+    getCurrentUser()
+      .then((user) => {
+        if (!active) return;
+        setAuthUser(user);
+        if (user) {
+          setProfile((prev) => ({...prev, fullName: user.fullName, email: user.email}));
+        }
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        console.error('Unable to restore the RIDEON session:', error);
+        showToast('Unable to verify your session. Please try again.');
+      })
+      .finally(() => {
+        if (active) setAuthLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    getCurrentAdmin()
+      .then((admin) => {
+        if (active) setAdminAccount(admin);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        console.error('Unable to restore the RIDEON admin session:', error);
+        showToast('Unable to verify your admin session. Please try again.');
+      })
+      .finally(() => {
+        if (active) setAdminAuthLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const navigate = (target: Screen) => {
+    if (CUSTOMER_ONLY_SCREENS.has(target) && (authLoading || !authUser)) {
+      setScreen('login');
+      if (!authLoading) showToast('Please log in to continue.');
+      return;
+    }
+    if (ADMIN_ONLY_SCREENS.has(target)) {
+      if (adminAuthLoading || !adminAccount) {
+        setScreen('admin-login');
+        if (!adminAuthLoading) showToast('Please log in to continue.');
+        return;
+      }
+      setScreen(target);
+      return;
+    }
     setScreen(target);
     window.scrollTo({top: 0, behavior: 'smooth'});
   };
@@ -220,24 +298,63 @@ export default function App() {
     if (target) showToast(`${target.name} removed from fleet.`);
   };
 
-  const handleCustomerLogin = (email: string) => {
+  const handleCustomerLogin = async (email: string, password: string) => {
+    const user = await logIn(email, password);
+    setAuthUser(user);
     setProfile((prev) => ({
       ...prev,
-      email,
-      fullName: prev.fullName || email.split('@')[0],
+      email: user.email,
+      fullName: user.fullName,
     }));
-    navigate('dashboard');
+    setScreen('dashboard');
+    window.scrollTo({top: 0, behavior: 'smooth'});
     showToast('Welcome back to RIDEON!');
   };
 
-  const handleCustomerSignup = (data: Pick<UserProfile, 'fullName' | 'email'>) => {
+  const handleCustomerSignup = async (
+    data: Pick<UserProfile, 'fullName' | 'email'> & {password: string}
+  ) => {
+    const user = await signUp(data.fullName, data.email, data.password);
+    setAuthUser(user);
     setProfile((prev) => ({
       ...prev,
-      fullName: data.fullName,
-      email: data.email,
+      fullName: user.fullName,
+      email: user.email,
     }));
-    navigate('dashboard');
-    showToast(`Account created for ${data.fullName}.`);
+    setScreen('dashboard');
+    window.scrollTo({top: 0, behavior: 'smooth'});
+    showToast(`Account created for ${user.fullName}.`);
+  };
+
+  const handleCustomerLogout = async () => {
+    try {
+      await logOut();
+      setAuthUser(null);
+      setProfile(DEFAULT_PROFILE);
+      navigate('landing');
+      showToast('You have been logged out.');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Logout failed. Please try again.');
+    }
+  };
+
+  const handleAdminLogin = async (username: string, password: string) => {
+    const admin = await adminLogin(username, password);
+    setAdminAccount(admin);
+    setScreen('admin-dashboard');
+    window.scrollTo({top: 0, behavior: 'smooth'});
+    showToast('Signed in to Admin Workspace.');
+  };
+
+  const handleAdminLogout = async () => {
+    try {
+      await adminLogout();
+      setAdminAccount(null);
+      navigate('landing');
+      showToast('You have been logged out.');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Admin logout failed. Please try again.');
+    }
   };
 
   const renderScreen = () => {
@@ -249,7 +366,7 @@ export default function App() {
         return (
           <LoginScreen
             onNavigate={navigate}
-            onLoginSuccess={handleCustomerLogin}
+            onLogin={handleCustomerLogin}
           />
         );
 
@@ -257,7 +374,7 @@ export default function App() {
         return (
           <SignupScreen
             onNavigate={navigate}
-            onSignupSuccess={handleCustomerSignup}
+            onSignup={handleCustomerSignup}
           />
         );
 
@@ -285,13 +402,7 @@ export default function App() {
 
       case 'admin-login':
         return (
-          <AdminLoginScreen
-            onNavigate={navigate}
-            onAdminLoginSuccess={() => {
-              navigate('admin-dashboard');
-              showToast('Signed in to Admin Workspace.');
-            }}
-          />
+          <AdminLoginScreen onNavigate={navigate} onAdminLogin={handleAdminLogin} />
         );
 
       case 'dashboard':
@@ -299,7 +410,7 @@ export default function App() {
           <CustomerShell
             activeScreen={screen}
             onNavigate={navigate}
-            onLogout={() => navigate('landing')}
+            onLogout={handleCustomerLogout}
             searchQuery={searchQuery}
             onSearchChange={handleSearchChange}
           >
@@ -317,7 +428,7 @@ export default function App() {
           <CustomerShell
             activeScreen={screen}
             onNavigate={navigate}
-            onLogout={() => navigate('landing')}
+            onLogout={handleCustomerLogout}
             searchQuery={searchQuery}
             onSearchChange={handleSearchChange}
           >
@@ -347,7 +458,7 @@ export default function App() {
           <CustomerShell
             activeScreen={screen}
             onNavigate={navigate}
-            onLogout={() => navigate('landing')}
+            onLogout={handleCustomerLogout}
             searchQuery={searchQuery}
             onSearchChange={handleSearchChange}
           >
@@ -370,7 +481,7 @@ export default function App() {
           <CustomerShell
             activeScreen={screen}
             onNavigate={navigate}
-            onLogout={() => navigate('landing')}
+            onLogout={handleCustomerLogout}
             searchQuery={searchQuery}
             onSearchChange={handleSearchChange}
           >
@@ -390,7 +501,7 @@ export default function App() {
           <CustomerShell
             activeScreen={screen}
             onNavigate={navigate}
-            onLogout={() => navigate('landing')}
+            onLogout={handleCustomerLogout}
             showSearchBar={false}
           >
             <ConfirmationScreen
@@ -406,7 +517,7 @@ export default function App() {
           <CustomerShell
             activeScreen={screen}
             onNavigate={navigate}
-            onLogout={() => navigate('landing')}
+            onLogout={handleCustomerLogout}
             searchQuery={searchQuery}
             onSearchChange={handleSearchChange}
           >
@@ -442,7 +553,7 @@ export default function App() {
           <AdminShell
             activeScreen={screen}
             onNavigate={navigate}
-            onLogout={() => navigate('landing')}
+            onLogout={handleAdminLogout}
             canvasBg="bg-[#A9C9FA]"
           >
             <AdminDashboardScreen cars={cars} bookings={bookings} />
@@ -454,7 +565,7 @@ export default function App() {
           <AdminShell
             activeScreen={screen}
             onNavigate={navigate}
-            onLogout={() => navigate('landing')}
+            onLogout={handleAdminLogout}
             canvasBg="bg-[#F4F8FE]"
           >
             <AdminManageCarsScreen
@@ -471,7 +582,7 @@ export default function App() {
           <AdminShell
             activeScreen={screen}
             onNavigate={navigate}
-            onLogout={() => navigate('landing')}
+            onLogout={handleAdminLogout}
             canvasBg="bg-[#F4F8FE]"
           >
             <AdminManageBookingsScreen

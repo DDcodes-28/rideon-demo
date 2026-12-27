@@ -20,31 +20,39 @@ import {Screen, UserProfile} from '../types';
 
 interface LoginScreenProps {
   onNavigate: (screen: Screen) => void;
-  onLoginSuccess: (email: string) => void;
+  onLogin: (email: string, password: string) => Promise<void>;
 }
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({
   onNavigate,
-  onLoginSuccess,
+  onLogin,
 }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedEmail = email.trim();
-    if (!trimmedEmail || !trimmedEmail.includes('@')) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       setError('Please enter a valid email address.');
       return;
     }
-    if (password.length < 4) {
-      setError('Please enter your password (at least 4 characters).');
+    if (!password) {
+      setError('Please enter your password.');
       return;
     }
     setError('');
-    onLoginSuccess(trimmedEmail);
+    setSubmitting(true);
+    try {
+      await onLogin(trimmedEmail, password);
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : 'Unable to log in. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -135,9 +143,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
             <button
               type="submit"
+              disabled={submitting}
               className="w-full h-[58px] rounded-full bg-[#3A47F5] hover:bg-[#2B37D9] text-white text-xl font-bold shadow-md shadow-[#3A47F5]/25 transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0"
             >
-              Login
+              {submitting ? 'Logging in...' : 'Login'}
             </button>
 
             <div className="flex items-center gap-4 pt-2">
@@ -178,12 +187,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
 interface SignupScreenProps {
   onNavigate: (screen: Screen) => void;
-  onSignupSuccess: (profile: Pick<UserProfile, 'fullName' | 'email'>) => void;
+  onSignup: (profile: Pick<UserProfile, 'fullName' | 'email'> & {password: string}) => Promise<void>;
 }
 
 export const SignupScreen: React.FC<SignupScreenProps> = ({
   onNavigate,
-  onSignupSuccess,
+  onSignup,
 }) => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -191,19 +200,20 @@ export const SignupScreen: React.FC<SignupScreenProps> = ({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
       setError('Please enter your full name.');
       return;
     }
-    if (!email.trim() || !email.includes('@')) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setError('Please enter a valid email address.');
       return;
     }
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.');
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters.');
       return;
     }
     if (password !== confirmPassword) {
@@ -211,7 +221,14 @@ export const SignupScreen: React.FC<SignupScreenProps> = ({
       return;
     }
     setError('');
-    onSignupSuccess({fullName: name.trim(), email: email.trim()});
+    setSubmitting(true);
+    try {
+      await onSignup({fullName: name.trim(), email: email.trim(), password});
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : 'Unable to create your account. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -308,9 +325,10 @@ export const SignupScreen: React.FC<SignupScreenProps> = ({
             <div className="pt-2 flex justify-center">
               <button
                 type="submit"
+                disabled={submitting}
                 className="w-full max-w-[300px] h-[52px] rounded-full bg-[#243AE6] hover:bg-[#1A2CC7] text-white text-lg font-bold shadow-md shadow-[#243AE6]/25 transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0"
               >
-                Sign Up
+                {submitting ? 'Creating account...' : 'Sign Up'}
               </button>
             </div>
 
@@ -606,31 +624,36 @@ export const ResetPasswordScreen: React.FC<ResetPasswordScreenProps> = ({
 
 interface AdminLoginScreenProps {
   onNavigate: (screen: Screen) => void;
-  onAdminLoginSuccess: () => void;
+  onAdminLogin: (username: string, password: string) => Promise<void>;
 }
 
 export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
   onNavigate,
-  onAdminLoginSuccess,
+  onAdminLogin,
 }) => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!username.trim()) {
-      setError('Please enter your admin username.');
+    if (!username.trim() || !password) {
+      setError('Enter your admin username and password.');
       return;
     }
-    if (password.length < 4) {
-      setError('Please enter your password (at least 4 characters).');
-      return;
-    }
+
     setError('');
-    onAdminLoginSuccess();
+    setSubmitting(true);
+    try {
+      await onAdminLogin(username.trim(), password);
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : 'Unable to log in. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -721,9 +744,10 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
 
             <button
               type="submit"
+              disabled={submitting}
               className="w-full h-[50px] rounded-full bg-[#1248A8] hover:bg-[#0E3A8A] text-white text-[16px] font-bold shadow-md shadow-[#1248A8]/20 transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0"
             >
-              Login
+              {submitting ? 'Logging in...' : 'Login'}
             </button>
 
             <div className="pt-1">
