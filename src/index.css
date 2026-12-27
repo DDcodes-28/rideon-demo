@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-display: "Outfit", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-condensed: "Barlow Condensed", "Outfit", sans-serif;
+
+  --color-rideon-navy: #0c2142;
+  --color-rideon-deep: #0b1972;
+  --color-rideon-royal: #1449a8;
+  --color-rideon-royal-hover: #0f3b8c;
+  --color-rideon-electric: #253cf0;
+  --color-rideon-electric-hover: #1d31d1;
+  --color-rideon-sky: #0066ff;
+  --color-rideon-ice: #edf3fc;
+  --color-rideon-tint: #f5f8fd;
+  --color-rideon-border: #dce6f5;
+  --color-rideon-admin-bg: #a9c9fa;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  button,
+  a,
+  select,
+  input[type="date"],
+  input[type="checkbox"],
+  input[type="radio"] {
+    cursor: pointer;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #1449a8;
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.rideon-input-blue {
+  background-color: #dbe8fc;
+  border: 1px solid #8eaef0;
+  transition: border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.rideon-input-blue:focus {
+  background-color: #ebf2ff;
+  border-color: #1e40af;
+  box-shadow: 0 0 0 3px rgba(30, 64, 175, 0.14);
+  outline: none;
+}
+
+.rideon-input-soft {
+  background-color: #eef4fc;
+  border: 1px solid #d5e2f5;
+  transition: border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.rideon-input-soft:focus {
+  background-color: #ffffff;
+  border-color: #253cf0;
+  box-shadow: 0 0 0 3px rgba(37, 60, 240, 0.12);
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

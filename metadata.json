@@ -1,0 +1,6 @@
+{
+  "name": "RIDEON",
+  "description": "A luxury car rental web application with fleet browsing, car details, booking, demo payment, booking confirmation, customer profile, and admin workspace.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
